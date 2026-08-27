@@ -10,7 +10,7 @@ def compute_esp32s3_spectrogram(signal, fft_size=512, hop_size=256):
     Computes a spectrogram mirroring the exact ESP-DSP pipeline 
     used on the ESP32-S3 hardware.
     :param: signal: 
-    :type:  object
+    :type:  numpy array
     """
     num_samples = len(signal)
     # Calculate total matching frames (truncates remaining data just like rolling DMA)
