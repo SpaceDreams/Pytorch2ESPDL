@@ -25,7 +25,7 @@ class Custom24BitSpectrogram(torch.nn.Module):
         waveform = waveform / self.scale_factor
         power_spec = compute_esp32s3_spectrogram(
             waveform, 
-            n_fft=self.n_fft, 
-            hop_length=self.hop_length
+            fft_size=self.n_fft, 
+            hop_size=self.hop_length
         )
         return torch.log(torch.from_numpy(power_spec))#The only time a zero will occur is if there's an error

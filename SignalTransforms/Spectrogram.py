@@ -18,7 +18,7 @@ def compute_esp32s3_spectrogram(signal, fft_size=512, hop_size=256):
     
     # 1. Initialize window coefficients (dsps_wind_hann_f32)
     window = esp32_hann_window(fft_size)
-    
+    window = window.reshape(len(window),1)
     # Pre-allocate output matrix (only positive frequencies up to Nyquist: N//2)
     spectrogram = np.zeros((fft_size // 2, num_frames))
     
@@ -27,27 +27,26 @@ def compute_esp32s3_spectrogram(signal, fft_size=512, hop_size=256):
         start = frame_idx * hop_size
         end = start + fft_size
         time_slice = signal[start:end]
-        
         # 3. Apply Windowing
         windowed_slice = time_slice * window
         
         # 4. Pack into Interleaved Complex Array (Real, Imag, Real, Imag...)
         # This matches the memory layout required by dsps_fft_r2_fc32
-        esp_complex_buffer = np.zeros(fft_size, dtype=complex)
+        esp_complex_buffer = np.zeros((fft_size,1), dtype=complex)
         esp_complex_buffer.real = windowed_slice
         esp_complex_buffer.imag = 0.0
         
         # 5. Execute Radix-2 Complex FFT (dsps_fft_r2_fc32)
         # Note: Standard numpy fft outputs reordered data; we use raw unshifted 1D transforms
         fft_output = np.fft.fft(esp_complex_buffer)
-        
+        fft_output.reshape(len(fft_output),1)
         
         # 7. Compute Power Spectrum Magnitude Squared
         # In C, this is: magnitude[i] = (real*real + imag*imag)
         power_spectrum = np.abs(fft_output) ** 2
         
         # 8. Squeeze to One-Sided Real Spectrum (Discard negative alias frequencies)
-        spectrogram[:, frame_idx] = power_spectrum[:fft_size // 2]
+        spectrogram[:, frame_idx] = power_spectrum[:fft_size // 2,0]
         
     return spectrogram
 

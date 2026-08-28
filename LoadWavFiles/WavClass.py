@@ -30,7 +30,7 @@ class AudioStruct:
         self.wavdir = Path(wavdir)
         self.Window_Length=int(Samples_per_Window)
         self.Window_Stride=int(sample_stride) # To prevent errors make sure there ints before initializing the struct
-        self.totsamples=0
+        self.totpoints=0
         # First create Labels based on the directory given:
         self.wav_labels = [labelstruct(item.name) for item in wavdir.iterdir() if item.is_dir()]
         # Now for each label I read the length of each wav file
@@ -41,10 +41,10 @@ class AudioStruct:
             for wav_file in self.wav_files[label]:
                 wav_file.sample_rate,wav_file.channels,wav_file.samples = getwavinfo(self.wavdir/label/wav_file.item)
                 ele.samples+=wav_file.samples
-            self.totsamples+=ele.samples
+                self.totsamples+=wav_file.samples/self.Window_Stride
 
     def __len__(self):
-        return self.totsamples
+        return self.totsamples/self.Window_Stride
 
     def __getitem__(self, indx):
         indxhandler = indx
@@ -53,9 +53,10 @@ class AudioStruct:
             # Resolve the slice against the length of your internal data sequence
             print("Error: This object does not handle splicing, considering only the first element")
             indxhandler=indx[0]
-        label, wavfile, offset = label_and_wavfile(self, indxhandler)
+        label, wavfile, offset = label_and_wavfile(self, indxhandler*self.Window_Stride)
         sample = getwavframes(self.wavdir/label/wavfile,
-                          startframe=offset*self.Window_Stride,framelength=self.Window_Length)
+                          startframe=offset,framelength=self.Window_Length)
+
         return sample, label
 
     def getwavefile(self,indx):
@@ -114,9 +115,11 @@ def label_and_wavfile(audiodataset,indx,datalabel=None):
         names = audiodataset.wav_files[datalabel]
         label = datalabel
     for ind in names:
-        if offset < ind.samples:
+        if offset + audiodataset.Window_Length< ind.samples:
             foundname = ind.item
             break
+        elif(offset<ind.samples):
+            offset = 0
         else:
             offset -= ind.samples
     if datalabel is None:
@@ -125,22 +128,3 @@ def label_and_wavfile(audiodataset,indx,datalabel=None):
         wavfile = foundname
 
     return label, wavfile, offset
-
-
-#if __name__ == '__main__':
-#    import matplotlib.pyplot as plt
-#    from pathlib import Path
-#    audio_file_path = "FaucetData_48000_boot3.wav"
-#    # Get the directory of the current script, move two levels up, and target the file
-#    #file_path = (Path(__file__).parents[2] / "RawAudio").absolute() / audio_file_path
-#    audio_data,sample_rate=getaudiodata("../"+audio_file_path)
-#    duration = len(audio_data) / sample_rate
-#    time = np.linspace(0, duration, num=len(audio_data))
-#    # Initialize output with fallback values (e.g., 0)
-#    # --- 4. Plot the waveform ---
-#    plt.figure(figsize=(15, 5))
-#    plt.plot(time, audio_data)
-#    plt.title(f"Waveform of {audio_file_path}")
-#    plt.xlabel("Time [s]")
-#    plt.ylabel("Amplitude")
-#    plt.show()

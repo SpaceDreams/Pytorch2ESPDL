@@ -1,8 +1,5 @@
 
-# Dataset
-The torch spectrograms are [here](https://docs.pytorch.org/audio/stable/transforms.html)
-The esp-dl transforms that are computed similar to torch are [here](https://docs.pytorch.org/audio/stable/compliance.kaldi.html)
-The esp-dl github is [here](https://github.com/espressif/esp-dl/tree/master/esp-dl/audio)
+# Datastructure
 
 The the audio directory assumes the structure
 ```
