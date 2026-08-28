@@ -59,14 +59,15 @@ class KaldiMFCC(nn.Module):
         self.preemphasis_coefficient = preemphasis_coefficient #in dB
 
     def forward(self, waveform: torch.Tensor) -> torch.Tensor:
+        torchwaveform = torch.from_numpy(waveform).float().T
         # kaldi.spectrogram expects a 2D tensor of shape (channel, time)
         # and expects un-normalized 16-bit PCM scale values (e.g., float range [-32768, 32767])
-        return kaldi.fbank(
-            waveform,
+        return kaldi.mfcc(
+            torchwaveform,
             sample_frequency=self.sample_frequency,
             num_ceps=self.n_of_coeffs,
             frame_length=self.frame_length*1000,#Units are milliseconds
-            frame_shift=self.frame_shift,#Units are milliseconds
+            frame_shift=self.frame_shift*1000,#Units are milliseconds
             num_mel_bins=self.filter_number,
             low_freq=self.low_frequency,
             high_freq=self.high_frequency,

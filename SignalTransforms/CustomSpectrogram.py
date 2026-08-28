@@ -28,4 +28,10 @@ class Custom24BitSpectrogram(torch.nn.Module):
             fft_size=self.n_fft, 
             hop_size=self.hop_length
         )
-        return torch.log(torch.from_numpy(power_spec))#The only time a zero will occur is if there's an error
+        torchtensor=torch.from_numpy(power_spec).float()
+        # Extract the smallest epsilon for the tensor's current data type
+        eps = torch.finfo(torchtensor.dtype).eps
+
+        # Option A: Clamp zero values up to machine epsilon (Preserves exact non-zero values)
+        log_spec = torch.log(torch.clamp(torchtensor, min=eps))
+        return log_spec

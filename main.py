@@ -52,41 +52,25 @@ class AudioCNN(nn.Module):
 
 
 
-# Equivalent to categorical_crossentropy loss
-# Note: If your targets are one-hot encoded, use nn.CrossEntropyLoss (which expects class indices) 
-# or nn.BCEWithLogitsLoss depending on your exact label format.
-criterion = torch.nn.CrossEntropyLoss()
-
 def train_loop(dataloader, model, loss_fn, optimizer):
     size = len(dataloader.dataset)
     # Set the model to training mode - important for batch normalization and dropout layers
     # Unnecessary in this situation but added for best practices
     model.train()
+    batch_size = dataloader.batch_size
     for batch_idx, (inputs, targets) in enumerate(dataloader):
         optimizer.zero_grad()          # Clear previous gradients
         outputs = model(inputs)        # Forward pass
-        loss = criterion(outputs, targets) # Compute loss
+        targets = targets.reshape(-1).long()
+        loss = loss_fn(outputs, targets) # Compute loss
         loss.backward()                # Backward pass (gradients)
         optimizer.step()               # Update weights
+        optimizer.zero_grad()
+
         
-        running_loss += loss.item()
+    loss, current = loss.item(), batch_idx * batch_size + len(inputs)
+    print(f"loss: {loss:>7f}  [{current:>5d}/{size:>5d}]")
 
-
-    # Validation phase
-    model.eval()
-    val_loss = 0.0
-    correct = 0
-    total = 0
-    with torch.no_grad():
-        for inputs, targets in validation_loader:
-            outputs = model(inputs)
-            val_loss += criterion(outputs, targets).item()
-            _, predicted = torch.max(outputs.data, 1)
-            total += targets.size(0)
-            correct += (predicted == targets).sum().item()
-            
-    val_accuracy = 100 * correct / total
-    print(f"Epoch [{epoch+1}/{EPOCHS}], Loss: {running_loss/len(train_loader):.4f}, Val Acc: {val_accuracy:.2f}%")
 
 def test_loop(dataloader, model, loss_fn):#loss_fn is the criterion function
     # Set the model to evaluation mode - important for batch normalization and dropout layers
@@ -100,10 +84,12 @@ def test_loop(dataloader, model, loss_fn):#loss_fn is the criterion function
     # also serves to reduce unnecessary gradient computations and memory usage for tensors with requires_grad=True
     with torch.no_grad():
         for inputs,targets in dataloader:
-            pred = model(X)
+            targets = targets.reshape(-1).long()
+            pred = model(inputs)
             test_loss += loss_fn(pred, targets).item()
-            correct += (pred.argmax(1) == y).type(torch.float).sum().item()
+            correct += (pred.argmax(1) == targets).type(torch.float).sum().item()
 
     test_loss /= num_batches
     correct /= size
     print(f"Test Error: \n Accuracy: {(100*correct):>0.1f}%, Avg loss: {test_loss:>8f} \n")
+    return test_loss

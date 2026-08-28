@@ -1,6 +1,7 @@
 import numpy as np
 import wave
 from pathlib import Path
+import torch
 
 class labelstruct:
     def __init__(self,item):
@@ -30,21 +31,27 @@ class AudioStruct:
         self.wavdir = Path(wavdir)
         self.Window_Length=int(Samples_per_Window)
         self.Window_Stride=int(sample_stride) # To prevent errors make sure there ints before initializing the struct
-        self.totpoints=0
+        self.totsamples=0
         # First create Labels based on the directory given:
         self.wav_labels = [labelstruct(item.name) for item in wavdir.iterdir() if item.is_dir()]
+        self.wav_labels_tensors={ele.item:torch.tensor([i],dtype=torch.long) for i,ele in enumerate(self.wav_labels)}
         # Now for each label I read the length of each wav file
         self.wav_files={}
         for ele in self.wav_labels:
             label = ele.item
             self.wav_files[label] = [wavfilestruct(item.name) for item in Path(self.wavdir/label).glob("*.wav")]
             for wav_file in self.wav_files[label]:
-                wav_file.sample_rate,wav_file.channels,wav_file.samples = getwavinfo(self.wavdir/label/wav_file.item)
+                wav_file.sample_rate,wav_file.channels,frames = getwavinfo(self.wavdir/label/wav_file.item)
+                if frames < self.Window_Length:
+                    print(f"Wave file: {wav_file} containes fewer frames than the frames in a window: {frames}<{self.Window_Length}")
+                    print(f"skipping file: {wav_file}")
+                    continue
+                wav_file.samples = int((frames-self.Window_Length)/self.Window_Stride) # this converts raw frames to number of windows per file
                 ele.samples+=wav_file.samples
-                self.totsamples+=wav_file.samples/self.Window_Stride
+            self.totsamples+=ele.samples
 
     def __len__(self):
-        return self.totsamples/self.Window_Stride
+        return self.totsamples
 
     def __getitem__(self, indx):
         indxhandler = indx
@@ -53,11 +60,11 @@ class AudioStruct:
             # Resolve the slice against the length of your internal data sequence
             print("Error: This object does not handle splicing, considering only the first element")
             indxhandler=indx[0]
-        label, wavfile, offset = label_and_wavfile(self, indxhandler*self.Window_Stride)
+        label, wavfile, offset = label_and_wavfile(self, indxhandler)
+        startframe = offset*self.Window_Stride
         sample = getwavframes(self.wavdir/label/wavfile,
-                          startframe=offset,framelength=self.Window_Length)
-
-        return sample, label
+                          startframe=startframe,framelength=self.Window_Length)
+        return sample, self.wav_labels_tensors[label]
 
     def getwavefile(self,indx):
         label, wavfile, offset = label_and_wavfile(self, indx)
@@ -79,8 +86,10 @@ def getwavframes(wav_file_path,startframe=0,framelength=None):
         sample_width = w.getsampwidth() # 2 = 16-bit, 3 = 24-bit, 4 = 32-bit
         w.setpos(startframe)
         readframes = w.getnframes()-startframe
-        if (framelength is not None) and (readframes > framelength):
+        if (framelength is not None) and (readframes >= framelength):
             readframes = framelength
+        else:
+            print("Error: requested frame number past the EOF")
         # 2. Read raw audio data
         raw_frames = w.readframes(readframes)
 
@@ -115,7 +124,7 @@ def label_and_wavfile(audiodataset,indx,datalabel=None):
         names = audiodataset.wav_files[datalabel]
         label = datalabel
     for ind in names:
-        if offset + audiodataset.Window_Length< ind.samples:
+        if offset < ind.samples:
             foundname = ind.item
             break
         elif(offset<ind.samples):
