@@ -23,29 +23,34 @@ class WavDataset(Dataset):
         return sample, label
 
 class AudioCNN(nn.Module):
-    def __init__(self, in_channels, classes):
+    def __init__(self, in_channels, classes,linear_input_size=None):
         super().__init__()
         self.in_channels=in_channels
+
         self.features = nn.Sequential(
             # Conv1D in PyTorch: in_channels=40 (since features are second dim), out_channels=8
-            nn.Conv1d(in_channels=in_channels, out_channels=8, kernel_size=3, padding='same'),
+            nn.Conv1d(in_channels=in_channels, out_channels=8, kernel_size=3, padding=1),#for odd kernal size: padding = (kernal_size-1)/2
             nn.ReLU(),
             nn.MaxPool1d(kernel_size=2, stride=2, padding=0), # PyTorch MaxPool1d padding logic differs slightly, but standard is fine
             nn.Dropout(0.25),
             
-            nn.Conv1d(in_channels=8, out_channels=16, kernel_size=3, padding='same'),
+            nn.Conv1d(in_channels=8, out_channels=16, kernel_size=3, padding=1),#for odd kernal size: padding = (kernal_size-1)/2
             nn.ReLU(),
             nn.MaxPool1d(kernel_size=2, stride=2, padding=0),
             nn.Dropout(0.25),
             
             nn.Flatten()
         )
-        
-        # PyTorch automatically computes in_features during first run!
-        self.classifier = nn.LazyLinear(classes)
+        lin_size=linear_input_size
+        if linear_input_size is None:
+            with torch.no_grad():
+                # Batch=1, Channels=in_channels, Length=99 
+                dummy_input = torch.zeros(1, in_channels, 99)
+                lin_size = self.features(dummy_input).shape[1]
+                print(f"Now use linear_input_size: {lin_size}")
+        self.classifier = nn.Linear(lin_size, classes)
 
     def forward(self, x):
-        x = x.view(x.size(0), self.in_channels, -1)
         x = self.features(x)
         x = self.classifier(x)
         return x
@@ -65,7 +70,6 @@ def train_loop(dataloader, model, loss_fn, optimizer):
         loss = loss_fn(outputs, targets) # Compute loss
         loss.backward()                # Backward pass (gradients)
         optimizer.step()               # Update weights
-        optimizer.zero_grad()
 
         
     loss, current = loss.item(), batch_idx * batch_size + len(inputs)
@@ -84,8 +88,8 @@ def test_loop(dataloader, model, loss_fn):#loss_fn is the criterion function
     # also serves to reduce unnecessary gradient computations and memory usage for tensors with requires_grad=True
     with torch.no_grad():
         for inputs,targets in dataloader:
-            targets = targets.reshape(-1).long()
             pred = model(inputs)
+            targets = targets.reshape(-1).long()
             test_loss += loss_fn(pred, targets).item()
             correct += (pred.argmax(1) == targets).type(torch.float).sum().item()
 

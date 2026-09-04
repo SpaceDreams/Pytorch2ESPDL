@@ -1,6 +1,8 @@
 import os
 import torch
 from torch.utils.data import DataLoader
+import onnx
+import onnxsim
 # include the library:
 import sys
 from pathlib import Path
@@ -8,7 +10,7 @@ from pathlib import Path
 parent_dir = str(Path(__file__).resolve().parent.parent.parent)
 sys.path.append(parent_dir)
 # My Library:
-from SignalTransforms import Custom24BitSpectrogram,KaldiMFCC
+from SignalTransforms import Kaldifbank
 from main import WavDataset, AudioCNN, train_loop, test_loop
 from LoadWavFiles import AudioStruct
 
@@ -19,19 +21,19 @@ Windowsize=sample_rate#in samples
 Windowstride=int(sample_rate/2)
 nfft=512
 hop_length=int(nfft/2)
-batch_size = 64
+batch_size = 16
 #wavtransfrom = Custom24BitSpectrogram(sample_rate=sample_rate, n_fft=nfft, hop_length=hop_length)
-wavtransfrom = KaldiMFCC(sample_frequency=sample_rate)
-in_channels=13 #for mfcc this is num_of_ceps, for spectrogram it's nfft
+wavtransfrom = Kaldifbank(sample_frequency=sample_rate,frame_length=0.02, frame_shift=0.01)
+in_channels=40 #for mfcc this is num_of_ceps, for spectrogram it's nfft, for fbank it's filternumber
 training_data = WavDataset(AudioStruct(Path(__file__).parent/"training",Windowsize,Windowstride),\
     transform=wavtransfrom)
 
-train_dataloader = DataLoader(training_data, batch_size=batch_size, shuffle=False)
+train_dataloader = DataLoader(training_data, batch_size=batch_size, shuffle=True)
 
 validation_data = WavDataset(AudioStruct(Path(__file__).parent/"testing",Windowsize,Windowstride),\
     transform=wavtransfrom)
 
-validation_dataloader = DataLoader(validation_data, batch_size=batch_size, shuffle=False)
+validation_dataloader = DataLoader(validation_data, batch_size=batch_size, shuffle=True)
 
 device = torch.accelerator.current_accelerator().type if torch.accelerator.is_available() else "cpu"
 print(f"Using {device} device")
@@ -48,9 +50,31 @@ optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE, betas=(0.9, 0
 # or nn.BCEWithLogitsLoss depending on your exact label format.
 criterion = torch.nn.CrossEntropyLoss()
 
-epochs = 100
-for t in range(epochs):
+EPOCHS
+for t in range(EPOCHS):
     print(f"Epoch {t+1}\n-------------------------------")
     train_loop(train_dataloader, model, criterion, optimizer)
     test_loop(validation_dataloader, model, criterion)
 print("Done!")
+
+# Print in_features and out_features
+print("In features:", model.classifier.in_features)
+print("Out features:", model.classifier.out_features)
+
+# Save pytorch model weights
+torch.save(model.state_dict(), Path(__file__).parent/"output"/"signaldect.pth")
+# Export onnx model
+# esp-dl currently only supports batch size=1
+#dummy_input = torch.randn([1, 99,13], dtype=torch.float32)
+#torch.onnx.export(
+#    model,
+#    dummy_input,
+#    "signaldect.onnx",
+#    input_names=["input"],
+#    output_names=["output"],
+#)
+#onnx_model = onnx.load_model("signaldect.onnx")
+#onnx.checker.check_model(onnx_model)
+#onnx_model, check = onnxsim.simplify(onnx_model)
+#assert check, "Simplified ONNX model could not be validated"
+#onnx.save(onnx_model, "signaldect.onnx")
