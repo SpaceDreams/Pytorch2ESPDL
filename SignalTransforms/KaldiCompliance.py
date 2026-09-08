@@ -10,16 +10,15 @@ class KaldiSpectrogram(nn.Module):
         self.frame_shift = frame_shift
 
     def forward(self, waveform: torch.Tensor) -> torch.Tensor:
-        torchwaveform = torch.from_numpy(waveform).float().T/(2**23-1)*2**15
+        torchwaveform = torch.from_numpy(waveform).float().T
         # kaldi.spectrogram expects a 2D tensor of shape (channel, time)
-        # and expects un-normalized 16-bit PCM scale values (e.g., float range [-32768, 32767])
         res= kaldi.spectrogram(
             torchwaveform,
             sample_frequency=self.sample_frequency,
             frame_length=self.frame_length,
             frame_shift=self.frame_shift
         )
-        return torch.transpose(res, 0, 1)/2**15 # This places time on the 3rd dim, compliant with esp-dl streaming
+        return torch.transpose(res, 0, 1)# This places time on the 3rd dim, compliant with esp-dl streaming
 
 class Kaldifbank(nn.Module):#Mel-filterbank
     def __init__(self, sample_frequency=48000.0,frame_length=0.02, frame_shift=0.01,filter_number=40,
@@ -34,9 +33,8 @@ class Kaldifbank(nn.Module):#Mel-filterbank
         self.noise_floor = noise_floor #in dB
 
     def forward(self, waveform: torch.Tensor) -> torch.Tensor:
-        torchwaveform = torch.from_numpy(waveform).float().T/(2**23-1)*2**15
+        torchwaveform = torch.from_numpy(waveform).float().T
         # kaldi.spectrogram expects a 2D tensor of shape (channel, time)
-        # and expects un-normalized 16-bit PCM scale values (e.g., float range [-32768, 32767])
         res = kaldi.fbank(
             torchwaveform,
             sample_frequency=self.sample_frequency,
@@ -45,13 +43,19 @@ class Kaldifbank(nn.Module):#Mel-filterbank
             num_mel_bins=self.filter_number,
             low_freq=self.low_frequency,
             high_freq=self.high_frequency,
-            raw_energy = self.noise_floor,
+            energy_floor = 10**(self.noise_floor/10)/2**24, #noise_floor is in dB where energy_floor is not
             round_to_power_of_two=True,
             window_type="hamming",
             dither=0.0,
             preemphasis_coefficient=0.0
         )
-        return torch.transpose(res, 0, 1)/2**15 # This places time on the 3rd dim, compliant with esp-dl streaming
+        # 1. Hard clamp extreme values to stabilize the distribution boundary
+        # Typical the faucet fbank features sit well between -20 and 80 dB
+        fbank = torch.clamp(res, min=-20.0, max=80.0)
+        # 2. Normalize to a predictable, tight range (e.g., -1.0 to 1.0)
+        # This prevents the Power-of-Two scale from leaving huge empty gaps in your INT8 range
+        fbank_normalized = 2.0 * (fbank - (-20.0)) / (80.0 - (-20.0)) - 1.0
+        return fbank_normalized 
 
 class KaldiMFCC(nn.Module):
     def __init__(self, sample_frequency=48000.0,n_of_coeffs=13,frame_length=0.02, frame_shift=0.01,
@@ -67,9 +71,8 @@ class KaldiMFCC(nn.Module):
         self.preemphasis_coefficient = preemphasis_coefficient #in dB
 
     def forward(self, waveform: torch.Tensor) -> torch.Tensor:
-        torchwaveform = torch.from_numpy(waveform).float().T/(2**23-1)*2**15
+        torchwaveform = torch.from_numpy(waveform).float().T
         # kaldi.spectrogram expects a 2D tensor of shape (channel, time)
-        # and expects un-normalized 16-bit PCM scale values (e.g., float range [-32768, 32767])
         res= kaldi.mfcc(
             torchwaveform,
             sample_frequency=self.sample_frequency,
@@ -83,4 +86,4 @@ class KaldiMFCC(nn.Module):
             window_type="hamming",      # Force Hamming match
             dither=0.0                  # Turn off Kaldi's random noise element
         )
-        return torch.transpose(res, 0, 1)/2**15 # This places time on the 3rd dim, compliant with esp-dl streaming
+        return torch.transpose(res, 0, 1) # This places time on the 3rd dim, compliant with esp-dl streaming

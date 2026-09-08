@@ -27,8 +27,8 @@ validation_data = WavDataset(AudioStruct(Path(__file__).parent/"NoLabels",Window
     transform=wavtransfrom)
 validation_dataloader = DataLoader(validation_data, batch_size=batch_size, shuffle=False)
 in_channels=40 #for mfcc this is num_of_ceps, for spectrogram it's nfft
-model = AudioCNN(in_channels=in_channels, classes=2,linear_input_size=384)
-model.load_state_dict(torch.load(Path(__file__).parent/"output"/"signaldect.pth"))
+model = AudioCNN(in_channels=in_channels, classes=2,timeframes=99)
+model.load_state_dict(torch.load(Path(__file__).parent/"output"/"signaldect_2D.pth"))
 model.eval()
 #############
 numoftests=0

@@ -26,8 +26,8 @@ validation_data = WavDataset(AudioStruct(Path(__file__).parent/"testing",Windows
     transform=wavtransfrom)
 validation_dataloader = DataLoader(validation_data, batch_size=batch_size, shuffle=False)
 in_channels=40 #for mfcc this is num_of_ceps, for spectrogram it's nfft
-model = AudioCNN(in_channels=in_channels, classes=2,linear_input_size=384)
-model.load_state_dict(torch.load(Path(__file__).parent/"output"/"signaldect.pth"))
+model = AudioCNN(in_channels=in_channels, classes=2,timeframes=length_timesamples)
+model.load_state_dict(torch.load(Path(__file__).parent/"output"/"signaldect_2d.pth"))
 model.eval()
 #############
 
@@ -35,8 +35,8 @@ def collate_fn(batch):
     # When iterating over TensorDataset, it returns Tuple(x, y). For quantization, only x is needed, not label y.
     batch = batch[0].to(DEVICE)
     return batch
-ESPDL_MODEL_PATH = Path(__file__).parent/"output"/"signaldect.espdl"
-INPUT_SHAPE = [batch_size, in_channels, length_timesamples]  # 1 input feature
+ESPDL_MODEL_PATH = Path(__file__).parent/"output"/"signaldect_2d.espdl"
+INPUT_SHAPE = [batch_size, length_timesamples, in_channels]  # 1 input feature
 print(INPUT_SHAPE)
 TARGET = (
     "esp32s3"  # Quantization target type, options: 'c', 'esp32s3', or 'esp32p4'

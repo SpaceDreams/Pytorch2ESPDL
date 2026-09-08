@@ -39,7 +39,7 @@ device = torch.accelerator.current_accelerator().type if torch.accelerator.is_av
 print(f"Using {device} device")
 
 # Instantiate model
-model = AudioCNN(in_channels=in_channels, classes=2).to(device)
+model = AudioCNN(in_channels=in_channels, classes=2,timeframes=99).to(device)
 print(model)
 
 # Equivalent to Keras Adam optimizer (beta_1, beta_2 match PyTorch's defaults: betas=(0.9, 0.999))
@@ -62,7 +62,7 @@ print("In features:", model.classifier.in_features)
 print("Out features:", model.classifier.out_features)
 
 # Save pytorch model weights
-torch.save(model.state_dict(), Path(__file__).parent/"output"/"signaldect.pth")
+torch.save(model.state_dict(), Path(__file__).parent/"output"/"signaldect_2D.pth")
 # Export onnx model
 # esp-dl currently only supports batch size=1
 #dummy_input = torch.randn([1, 99,13], dtype=torch.float32)
