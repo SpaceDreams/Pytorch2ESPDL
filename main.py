@@ -22,6 +22,23 @@ class WavDataset(Dataset):
             label = self.target_transform(label)
         return sample, label
 
+class BinDataset(Dataset):
+    def __init__(self, BinData, transform=None, target_transform=None):
+        self.BinData = BinData # This needs to be an binstruct
+        self.transform = transform
+        self.target_transform = target_transform
+
+    def __len__(self):
+        return len(self.BinData)
+
+    def __getitem__(self, idx):
+        sample, label = self.BinData[idx]
+        if self.transform:
+            sample = self.transform(sample)
+        if self.target_transform:
+            label = self.target_transform(label)
+        return sample, label
+
 class AudioCNN(nn.Module):
     def __init__(self, in_channels, classes,timeframes):
         super().__init__()

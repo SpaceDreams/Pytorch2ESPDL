@@ -34,6 +34,7 @@ class Kaldifbank(nn.Module):#Mel-filterbank
 
     def forward(self, waveform: torch.Tensor) -> torch.Tensor:
         torchwaveform = torch.from_numpy(waveform).float().T
+        # the parsing the wave file provides (time,channel)
         # kaldi.spectrogram expects a 2D tensor of shape (channel, time)
         res = kaldi.fbank(
             torchwaveform,
@@ -43,7 +44,8 @@ class Kaldifbank(nn.Module):#Mel-filterbank
             num_mel_bins=self.filter_number,
             low_freq=self.low_frequency,
             high_freq=self.high_frequency,
-            energy_floor = 10**(self.noise_floor/10)/2**24, #noise_floor is in dB where energy_floor is not
+            #energy_floor = 10**(self.noise_floor/10), #noise_floor is in dB where energy_floor is not
+            energy_floor = 0,#The ESP-DL library sets this at 0. 
             round_to_power_of_two=True,
             window_type="hamming",
             dither=0.0,

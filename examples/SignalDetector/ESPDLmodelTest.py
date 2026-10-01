@@ -64,6 +64,7 @@ quant_ppq_graph = espdl_quantize_torch(
     #streaming_input_shape=[INPUT_SHAPE[0], INPUT_SHAPE[1], 1],  # Input shape for streaming mode
     #streaming_table=None,
 )
+
 # Test accuracy of the original model on the test set
 # Test accuracy of the quantized model on the test set
 executor = TorchExecutor(graph=quant_ppq_graph, device=DEVICE)
@@ -76,5 +77,6 @@ for inputs, targets in validation_dataloader:
     pred = executor(inputs)
     probabilities_espdl = torch.nn.functional.softmax(pred[0], dim=1)
     print(probabilities_espdl)
-    variance = ((probabilities_torch-probabilities_espdl)**2)/norm
-print(sqrt(variance))
+    variance += ((probabilities_torch-probabilities_espdl)**2)/norm
+import math
+print(math.sqrt(variance))

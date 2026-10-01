@@ -10,11 +10,11 @@ from pathlib import Path
 parent_dir = str(Path(__file__).resolve().parent.parent.parent)
 sys.path.append(parent_dir)
 # My Library:
-from SignalTransforms import Kaldifbank
+from SignalTransforms import ESP32s3Transform
 from main import WavDataset, AudioCNN, train_loop, test_loop
 from LoadWavFiles import AudioStruct
 
-EPOCHS = 100
+EPOCHS = 2
 LEARNING_RATE = 0.005
 sample_rate = 48000
 Windowsize=sample_rate#in samples
@@ -23,7 +23,8 @@ nfft=512
 hop_length=int(nfft/2)
 batch_size = 16
 #wavtransfrom = Custom24BitSpectrogram(sample_rate=sample_rate, n_fft=nfft, hop_length=hop_length)
-wavtransfrom = Kaldifbank(sample_frequency=sample_rate,frame_length=0.02, frame_shift=0.01)
+#wavtransfrom = Kaldifbank(sample_frequency=sample_rate,frame_length=0.02, frame_shift=0.01)
+wavtransfrom = ESP32s3Transform()
 in_channels=40 #for mfcc this is num_of_ceps, for spectrogram it's nfft, for fbank it's filternumber
 training_data = WavDataset(AudioStruct(Path(__file__).parent/"training",Windowsize,Windowstride),\
     transform=wavtransfrom)
@@ -50,7 +51,6 @@ optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE, betas=(0.9, 0
 # or nn.BCEWithLogitsLoss depending on your exact label format.
 criterion = torch.nn.CrossEntropyLoss()
 
-EPOCHS
 for t in range(EPOCHS):
     print(f"Epoch {t+1}\n-------------------------------")
     train_loop(train_dataloader, model, criterion, optimizer)
@@ -62,7 +62,7 @@ print("In features:", model.classifier.in_features)
 print("Out features:", model.classifier.out_features)
 
 # Save pytorch model weights
-torch.save(model.state_dict(), Path(__file__).parent/"output"/"signaldect_2D.pth")
+torch.save(model.state_dict(), Path(__file__).parent/"output"/"signaldect_2D_efloor.pth")
 # Export onnx model
 # esp-dl currently only supports batch size=1
 #dummy_input = torch.randn([1, 99,13], dtype=torch.float32)

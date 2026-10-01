@@ -1,6 +1,6 @@
 from torch.utils.data import DataLoader, TensorDataset
 import torch
-from esp_ppq.api import espdl_quantize_torch
+from esp_ppq.api import espdl_quantize_torch,QuantizationSettingFactory
 from esp_ppq.executor.torch import TorchExecutor
 # include the library:
 import sys
@@ -27,15 +27,14 @@ validation_data = WavDataset(AudioStruct(Path(__file__).parent/"testing",Windows
 validation_dataloader = DataLoader(validation_data, batch_size=batch_size, shuffle=False)
 in_channels=40 #for mfcc this is num_of_ceps, for spectrogram it's nfft
 model = AudioCNN(in_channels=in_channels, classes=2,timeframes=length_timesamples)
-model.load_state_dict(torch.load(Path(__file__).parent/"output"/"signaldect_2d.pth"))
+model.load_state_dict(torch.load(Path(__file__).parent/"output"/"signaldect_2d_efloor.pth"))
 model.eval()
 #############
 
 def collate_fn(batch):
     # When iterating over TensorDataset, it returns Tuple(x, y). For quantization, only x is needed, not label y.
-    batch = batch[0].to(DEVICE)
-    return batch
-ESPDL_MODEL_PATH = Path(__file__).parent/"output"/"signaldect_2d.espdl"
+    return batch[0].to(DEVICE)
+ESPDL_MODEL_PATH = Path(__file__).parent/"output"/"signaldect_2d_efloor.espdl"
 INPUT_SHAPE = [batch_size, length_timesamples, in_channels]  # 1 input feature
 print(INPUT_SHAPE)
 TARGET = (
@@ -43,6 +42,21 @@ TARGET = (
 )
 NUM_OF_BITS = 8  # Number of quantization bits
 DEVICE = "cpu"  # 'cuda' or 'cpu', if you use cuda, please make sure that cuda is available
+
+
+## 1. Initialize the default settings template
+#quant_setting = QuantizationSettingFactory.default_setting()
+#
+## 2. Tell the underlying PPQ engine to use strict 'MinMax' mapping 
+## instead of its default KL-Divergence / Histogram observer.
+#quant_setting.append_activation_override(
+#    operation_name='input_0', 
+#    setting={
+#        'num_of_bits': 8, 
+#        'quant_scale': 1 / 128.0,  # Forces Scale = 1/128, which means Exponent = -7
+#        'quant_offset': 0
+#    }
+#)
 
 quant_ppq_graph = espdl_quantize_torch(
     model=model,
@@ -63,6 +77,7 @@ quant_ppq_graph = espdl_quantize_torch(
     #auto_streaming=True,  # Enable automatic streaming conversion
     #streaming_input_shape=[INPUT_SHAPE[0], INPUT_SHAPE[1], 1],  # Input shape for streaming mode
     #streaming_table=None,
+    #setting=quant_setting
 )
 criterion = torch.nn.CrossEntropyLoss()
 # Test accuracy of the original model on the test set
