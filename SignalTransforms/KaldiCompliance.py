@@ -3,11 +3,11 @@ import torch.nn as nn
 import torchaudio.compliance.kaldi as kaldi
 
 class KaldiSpectrogram(nn.Module):
-    def __init__(self, sample_frequency=48000.0, frame_length=25.0, frame_shift=10.0):
+    def __init__(self, sample_frequency=48000.0, frame_length=0.02, frame_shift=0.01):
         super().__init__()
         self.sample_frequency = sample_frequency
-        self.frame_length = frame_length
-        self.frame_shift = frame_shift
+        self.frame_length = frame_length #Units are seconds
+        self.frame_shift = frame_shift #Units are seconds
 
     def forward(self, waveform: torch.Tensor) -> torch.Tensor:
         torchwaveform = torch.from_numpy(waveform).float().T
@@ -15,10 +15,10 @@ class KaldiSpectrogram(nn.Module):
         res= kaldi.spectrogram(
             torchwaveform,
             sample_frequency=self.sample_frequency,
-            frame_length=self.frame_length,
-            frame_shift=self.frame_shift
+            frame_length=self.frame_length*1000,#Units are milliseconds
+            frame_shift=self.frame_shift*1000 #Units are milliseconds
         )
-        return torch.transpose(res, 0, 1)# This places time on the 3rd dim, compliant with esp-dl streaming
+        return res
 
 class Kaldifbank(nn.Module):#Mel-filterbank
     def __init__(self, sample_frequency=48000.0,frame_length=0.02, frame_shift=0.01,filter_number=40,
@@ -61,7 +61,7 @@ class Kaldifbank(nn.Module):#Mel-filterbank
 
 class KaldiMFCC(nn.Module):
     def __init__(self, sample_frequency=48000.0,n_of_coeffs=13,frame_length=0.02, frame_shift=0.01,
-                 filter_number=32, low_frequency=0, high_frequency=0,preemphasis_coefficient=0.98):
+                 filter_number=32, low_frequency=0, high_frequency=0,preemphasis_coefficient=0):
         super().__init__()
         self.sample_frequency = sample_frequency
         self.n_of_coeffs=n_of_coeffs
@@ -88,4 +88,4 @@ class KaldiMFCC(nn.Module):
             window_type="hamming",      # Force Hamming match
             dither=0.0                  # Turn off Kaldi's random noise element
         )
-        return torch.transpose(res, 0, 1) # This places time on the 3rd dim, compliant with esp-dl streaming
+        return res

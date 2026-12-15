@@ -86,7 +86,7 @@ def stream_floats_to_esp32(np_array: np.ndarray):
                 break
             #else: print(f"Acknowledge: ${ack}")
             # 3. Read results and append to buffer
-            time.sleep(1.0)
+            #time.sleep(1.0)
             buf = read_response_from_esp32(ser)
             if buf is None:
                 return print("Error on reading from ESP32")

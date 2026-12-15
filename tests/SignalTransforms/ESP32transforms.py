@@ -11,15 +11,15 @@ sys.path.append(parent_dir)
 # My Library:
 from SignalTransforms import ESP32s3Transform
 from main import WavDataset
-from LoadWavFiles import AudioStruct
+from LoadWavFiles import TransStruct
 
 fs = 48000
 Windowsize=fs#in samples
 Windowstride=int(fs/2)
 frame_length=0.02#ms
 frame_shift=0.01#ms
-wavtransfrom = ESP32s3Transform()
-training_data = WavDataset(AudioStruct(Path(__file__).parent.parent.parent/"examples"/"rawdata",Windowsize,Windowstride),\
+wavtransfrom = None#ESP32s3Transform()
+training_data = WavDataset(TransStruct(Path(__file__).parent.parent.parent/"examples"/"rawdata",Windowsize,Windowstride),\
     transform=wavtransfrom)
 labels = [i.item for i in training_data.WavData.wav_labels]
 batch_size = 1

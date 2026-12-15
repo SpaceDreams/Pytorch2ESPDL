@@ -43,13 +43,13 @@ class AudioCNN(nn.Module):
     def __init__(self, in_channels, classes,timeframes):
         super().__init__()
         self.in_channels=in_channels
-        self.finallinearsize= 16*((timeframes//2)//2) # `//' is integer division
+        self.finallinearsize= 16*((timeframes//2)//2) # `//' is integer division; this computes the dimensions as it goes down the model
 
         self.features = nn.Sequential(
             # Conv1D in PyTorch: in_channels=40 (since features are second dim), out_channels=8
             #nn.Conv1d(in_channels=in_channels, out_channels=8, kernel_size=3, padding=1),#for odd kernal size: padding = (kernal_size-1)/2
             nn.Conv2d(in_channels=1, out_channels=8, 
-                kernel_size=(3, in_channels),  # (kernel_time, kernel_fbanks)
+                kernel_size=(3, in_channels),  # (kernel_time, kernel_fbanks) The "kernel_time" is 3 only because it matches with edge impulse
                 padding=(1, 0)                # (padding_time, padding_fbanks)
                 ),
             nn.ReLU(),
@@ -74,7 +74,39 @@ class AudioCNN(nn.Module):
         x = self.classifier(x)
         return x
 
+class Audio2D_CNN(nn.Module):
+    def __init__(self, in_channels, classes,timeframes):
+        super().__init__()
+        self.in_channels=in_channels
+        self.finallinearsize= 16
+        self.features = nn.Sequential(
+            # Conv1D in PyTorch: in_channels=40 (since features are second dim), out_channels=8
+            #nn.Conv1d(in_channels=in_channels, out_channels=8, kernel_size=3, padding=1),#for odd kernal size: padding = (kernal_size-1)/2
+            nn.Conv2d(in_channels=1, out_channels=8, 
+                kernel_size=(3, in_channels),  # (kernel_time, kernel_fbanks) The "kernel_time" is 3 only because it matches with edge impulse
+                padding=(1, 0)                # (padding_time, padding_fbanks)
+                ),
+            nn.ReLU(),
+            #nn.MaxPool1d(kernel_size=2, stride=2, padding=0), # PyTorch MaxPool1d padding logic differs slightly, but standard is fine
+            nn.MaxPool2d(kernel_size=(2, 1), stride=(2, 1), padding=0), 
+            nn.Dropout(0.25),
+            
+            #nn.Conv1d(in_channels=8, out_channels=16, kernel_size=3, padding=1),#for odd kernal size: padding = (kernal_size-1)/2
+            nn.Conv2d(in_channels=8, out_channels=16, kernel_size=(3, 1), padding=(1, 0)),
+            nn.ReLU(),
+            #nn.MaxPool1d(kernel_size=2, stride=2, padding=0),
+            nn.MaxPool2d(kernel_size=(2, 1), stride=(2, 1), padding=0),
+            nn.Dropout(0.25),
+            nn.AdaptiveMaxPool2d((1, 1)),# This only determines if an event occurred; so left and right shifts don't effect the network
+            nn.Flatten()
+        )
+        self.classifier = nn.Linear(self.finallinearsize, classes)
 
+    def forward(self, x):
+        x = x.view(x.size(0), 1, x.size(1), x.size(2)) # Shape becomes (1, 1, 99, 40) the 0th dimension is the batch number
+        x = self.features(x)
+        x = self.classifier(x)
+        return x
 
 def train_loop(dataloader, model, loss_fn, optimizer):
     size = len(dataloader.dataset)
@@ -92,7 +124,7 @@ def train_loop(dataloader, model, loss_fn, optimizer):
 
         
     loss, current = loss.item(), batch_idx * batch_size + len(inputs)
-    print(f"loss: {loss:>7f}  [{current:>5d}/{size:>5d}]")
+    print(f"loss: {loss:>10f}  [{current:>5d}/{size:>5d}]")
 
 
 def test_loop(dataloader, model, loss_fn):#loss_fn is the criterion function
@@ -114,5 +146,5 @@ def test_loop(dataloader, model, loss_fn):#loss_fn is the criterion function
 
     test_loss /= num_batches
     correct /= size
-    print(f"Test Error: \n Accuracy: {(100*correct):>0.1f}%, Avg loss: {test_loss:>8f} \n")
+    print(f"Test Error: \n Accuracy: {(100*correct):>0.001f}%, Avg loss: {test_loss:>10f} \n")
     return test_loss

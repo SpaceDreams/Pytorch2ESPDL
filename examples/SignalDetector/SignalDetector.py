@@ -10,28 +10,31 @@ from pathlib import Path
 parent_dir = str(Path(__file__).resolve().parent.parent.parent)
 sys.path.append(parent_dir)
 # My Library:
-from SignalTransforms import ESP32s3Transform
-from main import WavDataset, AudioCNN, train_loop, test_loop
-from LoadWavFiles import AudioStruct
+from SignalTransforms import Kaldifbank#ESP32s3Transform
+from main import WavDataset, AudioCNN, train_loop, test_loop, Audio2D_CNN
+from LoadWavFiles import AudioStruct#TransStruct
 
-EPOCHS = 2
+EPOCHS = 100
 LEARNING_RATE = 0.005
 sample_rate = 48000
-Windowsize=sample_rate#in samples
+Windowsize=sample_rate*0.6#in samples
 Windowstride=int(sample_rate/2)
 nfft=512
 hop_length=int(nfft/2)
 batch_size = 16
+frame_length=0.02
+frame_shift=0.01
+timeframe = int(((Windowsize/sample_rate)-(frame_length))/(frame_shift)+1)
 #wavtransfrom = Custom24BitSpectrogram(sample_rate=sample_rate, n_fft=nfft, hop_length=hop_length)
-#wavtransfrom = Kaldifbank(sample_frequency=sample_rate,frame_length=0.02, frame_shift=0.01)
-wavtransfrom = ESP32s3Transform()
+wavtransfrom = Kaldifbank(sample_frequency=sample_rate,frame_length=frame_length, frame_shift=frame_shift)
+#wavtransfrom = None#ESP32s3Transform()
 in_channels=40 #for mfcc this is num_of_ceps, for spectrogram it's nfft, for fbank it's filternumber
-training_data = WavDataset(AudioStruct(Path(__file__).parent/"training",Windowsize,Windowstride),\
+training_data = WavDataset(AudioStruct(Path(__file__).parent/"CoquiFrogDec10_training", Windowsize,Windowstride),\
     transform=wavtransfrom)
 
 train_dataloader = DataLoader(training_data, batch_size=batch_size, shuffle=True)
 
-validation_data = WavDataset(AudioStruct(Path(__file__).parent/"testing",Windowsize,Windowstride),\
+validation_data = WavDataset(AudioStruct(Path(__file__).parent/"CoquiFrogDec10_testing", Windowsize,Windowstride),\
     transform=wavtransfrom)
 
 validation_dataloader = DataLoader(validation_data, batch_size=batch_size, shuffle=True)
@@ -40,16 +43,20 @@ device = torch.accelerator.current_accelerator().type if torch.accelerator.is_av
 print(f"Using {device} device")
 
 # Instantiate model
-model = AudioCNN(in_channels=in_channels, classes=2,timeframes=99).to(device)
+model = Audio2D_CNN(in_channels=in_channels, classes=2,timeframes=timeframe).to(device)
 print(model)
 
 # Equivalent to Keras Adam optimizer (beta_1, beta_2 match PyTorch's defaults: betas=(0.9, 0.999))
 optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE, betas=(0.9, 0.999))
 
+# Provide weights since I have so few wings flapping samples:
+class_samples=torch.tensor([i.samples for i in training_data.WavData.wav_labels])
+total_samples=len(training_data.WavData)
+class_weights=total_samples/(len(class_samples)*class_samples)
 # Equivalent to categorical_crossentropy loss
 # Note: If your targets are one-hot encoded, use nn.CrossEntropyLoss (which expects class indices) 
 # or nn.BCEWithLogitsLoss depending on your exact label format.
-criterion = torch.nn.CrossEntropyLoss()
+criterion = torch.nn.CrossEntropyLoss(weight= class_weights.to(device))
 
 for t in range(EPOCHS):
     print(f"Epoch {t+1}\n-------------------------------")
@@ -62,7 +69,7 @@ print("In features:", model.classifier.in_features)
 print("Out features:", model.classifier.out_features)
 
 # Save pytorch model weights
-torch.save(model.state_dict(), Path(__file__).parent/"output"/"signaldect_2D_efloor.pth")
+torch.save(model.state_dict(), Path(__file__).parent/"output"/"CoquiFrog.pth")
 # Export onnx model
 # esp-dl currently only supports batch size=1
 #dummy_input = torch.randn([1, 99,13], dtype=torch.float32)

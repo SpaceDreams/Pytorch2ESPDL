@@ -9,12 +9,12 @@ from pathlib import Path
 parent_dir = str(Path(__file__).resolve().parent.parent.parent)
 sys.path.append(parent_dir)
 # My Library:
-from main import WavDataset, AudioCNN
-from LoadWavFiles import AudioStruct
+from main import WavDataset, AudioCNN, Audio2D_CNN
+from LoadWavFiles import AudioStruct#TransStruct
 from SignalTransforms import Kaldifbank
 
 ######### Model Preperation:
-sample_rate = 48000
+sample_rate = 16000
 Windowsize=sample_rate#in samples
 Windowstride=int(sample_rate/2)
 frame_length=0.02#ms
@@ -22,19 +22,19 @@ frame_shift=0.01#ms
 length_timesamples=int((Windowsize-frame_length*sample_rate)/(frame_shift*sample_rate))+1
 wavtransfrom = Kaldifbank(sample_frequency=sample_rate)
 batch_size = 1 #for the esp32 the batch size is 1
-validation_data = WavDataset(AudioStruct(Path(__file__).parent/"testing",Windowsize,Windowstride),\
+validation_data = WavDataset(AudioStruct(Path(__file__).parent/"CoquiFrog_testing",Windowsize,Windowstride),\
     transform=wavtransfrom)
 validation_dataloader = DataLoader(validation_data, batch_size=batch_size, shuffle=False)
 in_channels=40 #for mfcc this is num_of_ceps, for spectrogram it's nfft
-model = AudioCNN(in_channels=in_channels, classes=2,timeframes=length_timesamples)
-model.load_state_dict(torch.load(Path(__file__).parent/"output"/"signaldect_2d_efloor.pth"))
+model = Audio2D_CNN(in_channels=in_channels, classes=2,timeframes=length_timesamples)
+model.load_state_dict(torch.load(Path(__file__).parent/"output"/"CoquiFrog.pth"))
 model.eval()
 #############
 
 def collate_fn(batch):
     # When iterating over TensorDataset, it returns Tuple(x, y). For quantization, only x is needed, not label y.
     return batch[0].to(DEVICE)
-ESPDL_MODEL_PATH = Path(__file__).parent/"output"/"signaldect_2d_efloor.espdl"
+ESPDL_MODEL_PATH = Path(__file__).parent/"output"/"CoquiFrog.espdl"
 INPUT_SHAPE = [batch_size, length_timesamples, in_channels]  # 1 input feature
 print(INPUT_SHAPE)
 TARGET = (

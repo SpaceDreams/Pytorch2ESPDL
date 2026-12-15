@@ -1,2 +1,3 @@
 from .WavClass import AudioStruct, getwavframes
-__all__=["AudioStruct","getwavframes"]
+from .TransformClass import TransStruct
+__all__=["AudioStruct","getwavframes", "TransStruct"]

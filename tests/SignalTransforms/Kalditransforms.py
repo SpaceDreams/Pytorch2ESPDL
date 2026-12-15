@@ -14,22 +14,26 @@ from main import WavDataset
 from LoadWavFiles import AudioStruct
 
 fs = 48000
-Windowsize=fs#in samples
-Windowstride=int(fs/2)
+Window_size=fs*0.6#in samples
+Window_stride=Window_size
 frame_length=0.02#ms
 frame_shift=0.01#ms
-wavtransfrom = Kaldifbank(sample_frequency=fs,frame_length=0.02, frame_shift=0.01)
-training_data = WavDataset(AudioStruct(Path(__file__).parent.parent.parent/"examples"/"rawdata",Windowsize,Windowstride),\
+n_of_coeffs = 40
+filter_number = 40
+wavtransfrom = KaldiSpectrogram(sample_frequency=fs,frame_length=frame_length, frame_shift=frame_shift)
+training_data = WavDataset(AudioStruct(Path(__file__).parent/"Dec10CoquiFrog_Testing",Window_size,Window_stride),\
     transform=wavtransfrom)
 labels = [i.item for i in training_data.WavData.wav_labels]
 batch_size = 1
-in_channels=40 #for mfcc this is num_of_ceps, for spectrogram it's nfft
-print(int((Windowsize-frame_length*fs)/(frame_shift*fs)))
+#in_channels=60 #for fbank this is the filter number
+in_channels = Window_size // 2 + 1 #for spectrogram
+#in_channels = n_of_coeffs #for mfcc
+print(int((Window_size-frame_length*fs)/(frame_shift*fs)))
 train_dataloader = DataLoader(training_data, batch_size=batch_size, shuffle=False)
 
 # Display image and label.
 # 1. Set the domain ranges
-x_min, x_max = 0, Windowsize/fs
+x_min, x_max = 0, Window_size/fs
 y_min, y_max = 0,in_channels
 incrementor={lab:0 for lab in labels}
 for train_features, train_labels in train_dataloader:
@@ -38,7 +42,7 @@ for train_features, train_labels in train_dataloader:
     ## 2. Plot Z as colors on a 2D plane
     plt.figure(figsize=(6, 5))
     plt.title(labels[train_labels.item()])
-    heatmap = plt.imshow(train_features[0].T, extent=[x_min, x_max, y_min, y_max], aspect='auto')
+    heatmap = plt.imshow(train_features[0].T, extent=[x_min, x_max, y_max, y_min], aspect='auto')
     # 3. Add a colorbar legend to decode the values
     plt.colorbar(heatmap, label='Magnitude')
     plt.show()
