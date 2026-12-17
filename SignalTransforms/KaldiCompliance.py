@@ -10,7 +10,7 @@ class KaldiSpectrogram(nn.Module):
         self.frame_shift = frame_shift #Units are seconds
 
     def forward(self, waveform: torch.Tensor) -> torch.Tensor:
-        torchwaveform = torch.from_numpy(waveform).float().T
+        torchwaveform = torch.from_numpy(waveform.copy()).float().T
         # kaldi.spectrogram expects a 2D tensor of shape (channel, time)
         res= kaldi.spectrogram(
             torchwaveform,
@@ -18,7 +18,13 @@ class KaldiSpectrogram(nn.Module):
             frame_length=self.frame_length*1000,#Units are milliseconds
             frame_shift=self.frame_shift*1000 #Units are milliseconds
         )
-        return res
+        # 1. Hard clamp extreme values to stabilize the distribution boundary
+        # Typical coqui frog features sit well between 10 and 20 dB
+        spec = torch.clamp(res, min=15.0, max=25.0)
+        # 2. Normalize to a predictable, tight range (e.g., -1.0 to 1.0)
+        # This prevents the Power-of-Two scale from leaving huge empty gaps in your INT8 range
+        spec_normalized = 2.0 * (spec - (15.0)) / (25.0 - (15.0)) - 1.0
+        return spec_normalized
 
 class Kaldifbank(nn.Module):#Mel-filterbank
     def __init__(self, sample_frequency=48000.0,frame_length=0.02, frame_shift=0.01,filter_number=40,
@@ -33,7 +39,7 @@ class Kaldifbank(nn.Module):#Mel-filterbank
         self.noise_floor = noise_floor #in dB
 
     def forward(self, waveform: torch.Tensor) -> torch.Tensor:
-        torchwaveform = torch.from_numpy(waveform).float().T
+        torchwaveform = torch.from_numpy(waveform.copy()).float().T
         # the parsing the wave file provides (time,channel)
         # kaldi.spectrogram expects a 2D tensor of shape (channel, time)
         res = kaldi.fbank(
@@ -73,7 +79,7 @@ class KaldiMFCC(nn.Module):
         self.preemphasis_coefficient = preemphasis_coefficient #in dB
 
     def forward(self, waveform: torch.Tensor) -> torch.Tensor:
-        torchwaveform = torch.from_numpy(waveform).float().T
+        torchwaveform = torch.from_numpy(waveform.copy()).float().T
         # kaldi.spectrogram expects a 2D tensor of shape (channel, time)
         res= kaldi.mfcc(
             torchwaveform,

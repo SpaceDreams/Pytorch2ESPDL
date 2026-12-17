@@ -29,14 +29,19 @@ batch_size = 1
 in_channels = Window_size // 2 + 1 #for spectrogram
 #in_channels = n_of_coeffs #for mfcc
 print(int((Window_size-frame_length*fs)/(frame_shift*fs)))
-train_dataloader = DataLoader(training_data, batch_size=batch_size, shuffle=False)
+train_dataloader = DataLoader(training_data, batch_size=batch_size, shuffle=True)
 
 # Display image and label.
 # 1. Set the domain ranges
 x_min, x_max = 0, Window_size/fs
 y_min, y_max = 0,in_channels
+fmin = 1000
+fmax = 4000
+N_min = int(fmin/(1/frame_length))
+N_max = int(fmax/(1/frame_length))
 incrementor={lab:0 for lab in labels}
 for train_features, train_labels in train_dataloader:
+    train_features = train_features[:,:,N_min:N_max]
     print(train_features.shape)
     torch.transpose(train_features, 1, 2)
     ## 2. Plot Z as colors on a 2D plane
