@@ -49,8 +49,8 @@ class AudioCNN(nn.Module):
             # Conv1D in PyTorch: in_channels=40 (since features are second dim), out_channels=8
             #nn.Conv1d(in_channels=in_channels, out_channels=8, kernel_size=3, padding=1),#for odd kernal size: padding = (kernal_size-1)/2
             nn.Conv2d(in_channels=1, out_channels=8, 
-                kernel_size=(3, in_channels),  # (kernel_time, kernel_fbanks) The "kernel_time" is 3 only because it matches with edge impulse
-                padding=(1, 0)                # (padding_time, padding_fbanks)
+                kernel_size=(7, in_channels),  # (kernel_time, kernel_fbanks) The "kernel_time": 3 matches with edge impulse
+                padding=(3, 0)                # (padding_time, padding_fbanks)
                 ),
             nn.ReLU(),
             #nn.MaxPool1d(kernel_size=2, stride=2, padding=0), # PyTorch MaxPool1d padding logic differs slightly, but standard is fine
@@ -107,6 +107,41 @@ class Audio2D_CNN(nn.Module):
         x = self.features(x)
         x = self.classifier(x)
         return x
+
+class CoquiCNN(nn.Module):
+    def __init__(self, in_channels, classes,timeframes):
+        super().__init__()
+        self.time=timeframes
+        self.in_channels=in_channels
+        self.finallinearsize= 384 # `//' is integer division; this computes the dimensions as it goes down the model
+
+        self.features = nn.Sequential(
+            nn.Conv2d(in_channels=1, out_channels=16, 
+                kernel_size=3, 
+                padding=(1, 0)     
+                ),
+            nn.ReLU(),
+            nn.Conv2d(in_channels=16, out_channels=32, 
+                kernel_size=3,
+                padding=1
+                ),
+            nn.ReLU(),
+            nn.MaxPool2d(kernel_size=2, stride=2, padding=0), 
+            nn.Conv2d(in_channels=32, out_channels=32, 
+                kernel_size=3,
+                padding=1
+                ),
+            nn.ReLU(),
+            nn.AdaptiveAvgPool2d((3, 4)),
+            nn.Flatten(),
+            nn.Dropout(p=0.3) 
+        )
+        self.classifier = nn.Linear(self.finallinearsize, classes)
+
+    def forward(self, x):
+        x = x.unsqueeze(1)  # (Batch, 1, H, W)
+        x = self.features(x)
+        return self.classifier(x)
 
 def train_loop(dataloader, model, loss_fn, optimizer):
     size = len(dataloader.dataset)
