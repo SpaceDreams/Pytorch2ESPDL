@@ -1,0 +1,6 @@
+﻿LoadWavFiles
+============
+
+.. automodule:: LoadWavFiles
+
+   

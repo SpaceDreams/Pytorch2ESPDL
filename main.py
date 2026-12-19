@@ -109,13 +109,16 @@ class Audio2D_CNN(nn.Module):
         return x
 
 class CoquiCNN(nn.Module):
-    def __init__(self, in_channels, classes,timeframes):
+    def __init__(self, classes, Ntime, Nfreq):
         super().__init__()
-        self.time=timeframes
-        self.in_channels=in_channels
-        self.finallinearsize= 384 # `//' is integer division; this computes the dimensions as it goes down the model
+        finallinearsize= 384 # `//' is integer division; this computes the dimensions as it goes down the model
+        H_in = Ntime // 2
+        W_in = (Nfreq - 2) // 2
 
-        self.features = nn.Sequential(
+        stride_h, stride_w = H_in // 3, W_in // 4
+        kernel_h = H_in - (3 - 1) * stride_h
+        kernel_w = W_in - (4 - 1) * stride_w
+        features = nn.Sequential(
             nn.Conv2d(in_channels=1, out_channels=16, 
                 kernel_size=3, 
                 padding=(1, 0)     
@@ -135,7 +138,7 @@ class CoquiCNN(nn.Module):
                 ),
             nn.BatchNorm2d(32),
             nn.ReLU(),
-            nn.AdaptiveAvgPool2d((3, 4)),
+            nn.AvgPool2d(kernel_size=(kernel_h, kernel_w), stride=(stride_h, stride_w)),
             nn.Flatten(),
             nn.Dropout(p=0.5) 
         )

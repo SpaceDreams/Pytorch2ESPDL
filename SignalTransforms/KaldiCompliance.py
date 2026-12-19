@@ -3,7 +3,18 @@ import torch.nn as nn
 import torchaudio.compliance.kaldi as kaldi
 
 class KaldiSpectrogram(nn.Module):
-    def __init__(self, sample_frequency=48000.0, frame_length=0.02, frame_shift=0.01):
+    """
+    Creates a spectrogram of a 1D numpy array and returns a torch tensor.
+
+    :param sample_frequency: The sampling frequency of the Audio Input.
+    :type sample_frequency: integer
+    :param frame_length: the sampling interval for the spectrogram
+    :type frame_length: float
+    :param frame_shift: the sampling interval is shifted by this amount before the next sampling interval.
+    :type frame_shift: integer
+    :return: callable function to be used in a pytorch model.
+    """
+    def __init__(self, sample_frequency=48000, frame_length=0.02, frame_shift=0.01):
         super().__init__()
         self.sample_frequency = sample_frequency
         self.frame_length = frame_length #Units are seconds
@@ -27,6 +38,17 @@ class KaldiSpectrogram(nn.Module):
         return spec_normalized
 
 class Kaldifbank(nn.Module):#Mel-filterbank
+    """
+    Creates a Mel-filterbank of a 1D numpy array and returns a torch tensor.
+
+    :param sample_frequency: The sampling frequency of the Audio Input.
+    :type sample_frequency: integer
+    :param frame_length: the sampling interval for the spectrogram
+    :type frame_length: float
+    :param frame_shift: the sampling interval is shifted by this amount before the next sampling interval.
+    :type frame_shift: integer
+    :return: callable function to be used in a pytorch model.
+    """
     def __init__(self, sample_frequency=48000.0,frame_length=0.02, frame_shift=0.01,filter_number=40,
                  low_frequency=0,high_frequency=0,noise_floor=-52):
         super().__init__()
