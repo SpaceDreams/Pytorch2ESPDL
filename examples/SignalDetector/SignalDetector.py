@@ -56,7 +56,8 @@ device = torch.accelerator.current_accelerator().type if torch.accelerator.is_av
 print(f"Using {device} device")
 
 # Instantiate model
-model = CoquiCNN(in_channels=in_channels, classes=2,timeframes=timeframe).to(device)
+#model = AudioCNN(in_channels=in_channels, classes=2,timeframes=timeframe).to(device)
+model = CoquiCNN(classes=2, Ntime=timeframe, Nfreq=N_max-N_min).to(device)
 print(model)
 
 # Equivalent to Keras Adam optimizer (beta_1, beta_2 match PyTorch's defaults: betas=(0.9, 0.999))
