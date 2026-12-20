@@ -5,5 +5,6 @@ API
    :toctree: generated
    :recursive:
 
+   main
    LoadWavFiles
    SignalTransforms

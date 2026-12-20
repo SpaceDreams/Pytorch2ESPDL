@@ -24,6 +24,10 @@ extensions = [
     'sphinx.ext.autodoc',
     'sphinx.ext.autosummary',
 ]
+autosummary_generate = True  # Auto-creates a separate .rst page for each script
+autodoc_default_options = {
+    "members": True,         # Automatically include all classes and methods
+}
 
 templates_path = ['_templates']
 exclude_patterns = []

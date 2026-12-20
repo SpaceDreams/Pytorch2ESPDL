@@ -4,9 +4,19 @@ from torch import nn
 from torch.utils.data import Dataset
 from torch.utils.data import DataLoader
 from SignalTransforms import Custom24BitSpectrogram
+from LoadWavFiles import AudioStruct
 
 class WavDataset(Dataset):
-    def __init__(self, WavData, transform=None, target_transform=None):
+    """This class is modeled off of pytorch's example 
+    `here <https://docs.pytorch.org/tutorials/beginner/basics/data_tutorial.html#creating-a-custom-dataset-for-your-files>`_
+    """
+    def __init__(self, WavData:AudioStruct, transform=None, target_transform=None):
+        """Initializes the dataset with the AudioStruct type 
+
+        :param WavData: This is the AudioStruct data.
+        :param transform: This is the transform which must be a class with forward defined.
+        :param target_transform: This is an unused feature.
+        """
         self.WavData = WavData # This needs to be an audiostruct
         self.transform = transform
         self.target_transform = target_transform
@@ -40,16 +50,30 @@ class BinDataset(Dataset):
         return sample, label
 
 class AudioCNN(nn.Module):
-    def __init__(self, in_channels, classes,timeframes):
+    """This model is specifically created to detect a faucet. So its modeled to classify a mel-fbank spectrogram.
+    This class is modeled off of pytorch's example 
+    `here <https://docs.pytorch.org/tutorials/beginner/basics/buildmodel_tutorial.html#define-the-class>`_
+    and off of Edge Impulse examples. These are also modeled in such a way so that it can be used with ESP-DL. The ESP-DL
+    functions require all known sizes so the sizes for each layer has to be known.
+    """
+    def __init__(self, classes,Ntime,Nfreq):
+        """Initializes the model taking the number of classes, time bins and frequency bins. It determines the final size so
+        it can linearize at the final step. Because of the ESP-32 the layers are designed so that little permutations are required
+        reducing total number of operations and making it more compatible with the ESP-DL library. This means 2D layers are used 
+        instead of the 1D layers that edge impulse uses.
+
+        :param classes: This is the number of total classes and was designed for 2.
+        :param Ntime: This is the number of time bins of a spectrogram.
+        :param Nfreq: This is an unused feature.
+        """
         super().__init__()
-        self.in_channels=in_channels
-        self.finallinearsize= 16*((timeframes//2)//2) # `//' is integer division; this computes the dimensions as it goes down the model
+        finallinearsize= 16*((Ntime//2)//2) # `//' is integer division; this computes the dimensions as it goes down the model
 
         self.features = nn.Sequential(
             # Conv1D in PyTorch: in_channels=40 (since features are second dim), out_channels=8
             #nn.Conv1d(in_channels=in_channels, out_channels=8, kernel_size=3, padding=1),#for odd kernal size: padding = (kernal_size-1)/2
             nn.Conv2d(in_channels=1, out_channels=8, 
-                kernel_size=(7, in_channels),  # (kernel_time, kernel_fbanks) The "kernel_time": 3 matches with edge impulse
+                kernel_size=(3, Nfreq),  # (kernel_time, kernel_fbanks) The "kernel_time": 3 matches with edge impulse
                 padding=(3, 0)                # (padding_time, padding_fbanks)
                 ),
             nn.ReLU(),
@@ -66,9 +90,16 @@ class AudioCNN(nn.Module):
             
             nn.Flatten()
         )
-        self.classifier = nn.Linear(self.finallinearsize, classes)
+        self.classifier = nn.Linear(finallinearsize, classes)
 
     def forward(self, x):
+        """This performs the classification. Because of the ESP-32 the sizes and dimensions are chosen to reduce the 
+        total number of operations.
+
+        :param classes: This is the number of total classes and was designed for 2.
+        :param Ntime: This is the number of time bins of a spectrogram.
+        :param Nfreq: This is an unused feature.
+        """
         x = x.view(x.size(0), 1, x.size(1), x.size(2)) # Shape becomes (1, 1, 99, 40) the 0th dimension is the batch number
         x = self.features(x)
         x = self.classifier(x)
@@ -109,7 +140,17 @@ class Audio2D_CNN(nn.Module):
         return x
 
 class CoquiCNN(nn.Module):
+    """This model is specifically created to detect a Coqui Frog. So its modeled to classify a spectrogram with the unique
+    signature of the noise a coqui frog makes.
+    """
     def __init__(self, classes, Ntime, Nfreq):
+        """Initializes the model taking the number of classes, time bins and frequency bins. It is used to fit to the 
+        unique signature of the sound of a coqui frog.
+
+        :param classes: This is the number of total classes and was designed for 2.
+        :param Ntime: This is the number of time bins of a spectrogram.
+        :param Nfreq: This is an unused feature.
+        """
         super().__init__()
         finallinearsize= 384 # `//' is integer division; this computes the dimensions as it goes down the model
         H_in = Ntime // 2
@@ -142,12 +183,14 @@ class CoquiCNN(nn.Module):
             nn.Flatten(),
             nn.Dropout(p=0.5) 
         )
-        self.classifier = nn.Linear(self.finallinearsize, classes)
+        self.classifier = nn.Linear(finallinearsize, classes)
 
     def forward(self, x):
-        x = x.unsqueeze(1)  # (Batch, 1, H, W)
-        x = self.features(x)
-        return self.classifier(x)
+        """ This is the required forward function which simply calls computes the features of the model 
+        then classifies them. 
+        :param x: This is a pytorch 4D tensor defined as: (batchs,channels,Ntime,Nfreq) where channels should be 1.
+        """
+        return self.classifier(self.features(x))
 
 def train_loop(dataloader, model, loss_fn, optimizer):
     size = len(dataloader.dataset)
