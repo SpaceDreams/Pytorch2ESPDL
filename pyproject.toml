@@ -4,6 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pytorch2ESPDL"
+version = "0.0000000000001"
 authors = [
   { name="Charles White", email="daone@charlesdaengineer.com" },
 ]
