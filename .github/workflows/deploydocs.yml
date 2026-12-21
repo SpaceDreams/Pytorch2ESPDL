@@ -29,6 +29,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: install pytorch2esp32
+        run: pip install .
       - name: Install Sphinx
         run: pip install sphinx
       - name: Run Sphinx
