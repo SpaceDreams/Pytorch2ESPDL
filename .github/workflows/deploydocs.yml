@@ -30,7 +30,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install Sphinx
-        run: pip install sphinx
+        run: pip install sphinx torch
       - name: Run Sphinx
         run: sphinx-build -M html docs/source/ docs/build/
 
