@@ -20,6 +20,7 @@ dependencies = [
     "torch",
     "numpy",
     "torchaudio",
+    "serial",
     ]
 
 [project.urls]
