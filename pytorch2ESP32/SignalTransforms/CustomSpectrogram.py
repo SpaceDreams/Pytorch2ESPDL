@@ -6,7 +6,7 @@ class Custom24BitSpectrogram(torch.nn.Module):
     """
     This uses a Spectrogram calculation that is easy to replicate on the esp32s3 
 
-    :param n_fft: This is dictad by the sampling frequency and the desired frequency resolution :math:`\\Delta f = f_s / n_fft`
+    :param n_fft: This is dictated by the sampling frequency and the desired frequency resolution :math:`\\Delta f = f_s / n_{fft}`
     :type instr: int
 
     :param hop_length: how many samples to shift per window, without skipping samples the max is Samples_per_Window

@@ -159,7 +159,7 @@ class CoquiCNN(nn.Module):
         stride_h, stride_w = H_in // 3, W_in // 4
         kernel_h = H_in - (3 - 1) * stride_h
         kernel_w = W_in - (4 - 1) * stride_w
-        features = nn.Sequential(
+        self.features = nn.Sequential(
             nn.Conv2d(in_channels=1, out_channels=16, 
                 kernel_size=3, 
                 padding=(1, 0)     
