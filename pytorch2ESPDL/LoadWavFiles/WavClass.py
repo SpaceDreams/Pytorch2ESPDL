@@ -1,3 +1,32 @@
+"""
+Datastructure
+=============
+
+The audio directory assumes the structure
+
+Audio Directory Structure:
+
+.. code-block:: text
+
+   audio_dir/
+   ├── label1/
+   │   ├── firstwav.wav
+   │   └── secondwav.wav
+   ├── label2/
+   │   ├── name2.wav
+   │   └── anyname.wav
+   ├── label3/
+   │   └── finally.wav
+
+There can be many labels, many wav files.
+
+Each wav file has a sample length, the sum of each wave files sample length, divided by the window length is the total length.
+The ``get_item`` function will take an index that is between zero and the total length; it will have to find the wav file, then extract only
+a window's length worth of data.
+
+Each directory has a length, and each wav has a length. So, to determine the label I loop through the directory lengths until the sum is greater. Then I do the same for the wav file in that directory.
+"""
+
 import numpy as np
 import wave
 from pathlib import Path
@@ -17,15 +46,20 @@ class wavfilestruct:
 
 class AudioStruct:
     """
-    This reads all wav files in the local directory labeled "audio_dir". The subdirectory has to be seperated
+    This reads all wav file information in the local directory passed by the string "wavdir". The subdirectory has to be seperated
     by there classification labels. The directory names will create a list of labels. Within each directory
-    are the wav files. This struct assumes all sampling frequencies are the same with no error checking.
+    are the wav files. Initially this does not store any of the wav files in RAM, instead it opens each one, reads it's total number
+    of windows per file and stores that; when the data is needed it then loads it into a numpy array. 
+    Note: This struct assumes all sampling frequencies are the same with no error checking.
+
+    :param wavdir: This is the directory of the labeled wav files; i.e: where "audio_dir" is.
+    :type wavdir: str
 
     :param Samples_per_Window: The number of samples per window; this assumes a fixed sampling frequency. Minimum is the smallest wav file
-    :type instr: int
+    :type Samples_per_Window: int
 
     :param sample_stride: how many samples to shift per window, without skipping samples the max is Samples_per_Window
-    :type instr: int
+    :type sample_stride: int
     """
     def __init__(self, wavdir, Samples_per_Window, sample_stride):
         self.wavdir = Path(wavdir)
@@ -48,8 +82,7 @@ class AudioStruct:
                     print(f"Wave file: {wav_file} containes fewer frames than the frames in a window: {frames}<{self.Window_Length}")
                     print(f"skipping file: {wav_file}")
                     continue
-                wav_file.samples = int((frames-self.Window_Length)/self.Window_Stride) # this converts raw frames to number of windows per file
-                if wav_file.samples == 0: wav_file.samples=1
+                wav_file.samples = int((frames-self.Window_Length)/self.Window_Stride+1)# this converts raw frames to number of windows per file
                 ele.samples+=wav_file.samples
             self.totsamples+=ele.samples
 
@@ -124,6 +157,22 @@ def getwavinfo(wav_file_path):
     return sample_rate,channels,totframes
 
 def getwavframes(wav_file_path,startframe=0,framelength=None):
+    """
+    This is the function which retrieves the samples from the start frame to the framelength. A frame can be 2 channels or more, but it is only
+    one single sample with respect to the sampling frequency of the wav file opened.
+
+    :param wav_file_path: this is the total path and name of the wav file which needs to be read.
+    :type wav_file_path: Path
+
+    :param startframe: This is the start postion of the exact frame number.
+    :type startframe: int
+
+    :param framelength: This is the number of total frames needed.
+    :type framelength: int
+
+    :returns: a numpy array of just the samples that can fit within the start frame to end frame
+    :rtype: numpy.ndarray
+    """
     with wave.open(str(wav_file_path), "rb") as w:
         # 1. Extract audio specs
         sample_rate = w.getframerate()
@@ -163,6 +212,18 @@ def getwavframes(wav_file_path,startframe=0,framelength=None):
 def label_and_wavfile(audiodataset,indx,datalabel=None):
     """
     This function relates the sample index number to the label or if the label is given then the wav file
+
+    :param audiodataset: this is the total path and name of the wav file which needs to be read.
+    :type audiodataset: Path
+
+    :param indx: This is the start postion of the exact frame number.
+    :type indx: int
+
+    :param datalabel: This is the number of total frames needed.
+    :type datalabel: int
+
+    :return: returns a 3 dimension tuple of the label, the wav file and the offset 
+    :rtype: tuple
     """
     offset = indx
     foundname = ""

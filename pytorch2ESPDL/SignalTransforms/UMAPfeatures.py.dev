@@ -1,4 +1,4 @@
-from Spectrogram import compute_esp32s3_spectrogram
+from .Spectrogram import compute_esp32s3_spectrogram
 import numpy as np
 import umap
 import matplotlib.pyplot as plt

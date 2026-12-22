@@ -5,6 +5,4 @@ API
    :toctree: generated
    :recursive:
 
-   main
-   LoadWavFiles
-   SignalTransforms
+   pytorch2ESPDL

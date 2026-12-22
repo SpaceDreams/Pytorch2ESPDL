@@ -105,7 +105,7 @@ class ESP32s3Transform(nn.Module):
         self.frame_length = frame_length
         self.frame_shift = frame_shift
 
-    def forward(self, waveform: torch.Tensor) -> torch.Tensor:
+    def forward(self, waveform) -> torch.Tensor:
         res= stream_floats_to_esp32(
             waveform
         )
