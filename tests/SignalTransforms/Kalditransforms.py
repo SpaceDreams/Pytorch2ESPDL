@@ -6,22 +6,22 @@ import matplotlib.pyplot as plt
 import sys
 from pathlib import Path
 # Locate the parent directory and add it to the system path
-parent_dir = str(Path(__file__).resolve().parent.parent.parent)
+parent_dir = str(Path(__file__).resolve().parents[2])
 sys.path.append(parent_dir)
 # My Library:
-from SignalTransforms import KaldiMFCC,Kaldifbank,KaldiSpectrogram
-from main import WavDataset
-from LoadWavFiles import AudioStruct
+from pytorch2ESPDL import KaldiMFCC,Kaldifbank,KaldiSpectrogram
+from pytorch2ESPDL import WavDataset
+from pytorch2ESPDL import AudioStruct
 
 fs = 48000
-Window_size=fs*0.6#in samples
+Window_size=fs#in samples
 Window_stride=Window_size
 frame_length=0.02#ms
 frame_shift=0.01#ms
 n_of_coeffs = 40
 filter_number = 40
 wavtransfrom = KaldiSpectrogram(sample_frequency=fs,frame_length=frame_length, frame_shift=frame_shift)
-training_data = WavDataset(AudioStruct(Path(__file__).parent/"Dec10CoquiFrog_Testing",Window_size,Window_stride),\
+training_data = WavDataset(AudioStruct(Path(__file__).parents[2]/"examples"/"rawdata"/"faucet",Window_size,Window_stride),\
     transform=wavtransfrom)
 labels = [i.item for i in training_data.WavData.wav_labels]
 batch_size = 1
@@ -35,14 +35,8 @@ train_dataloader = DataLoader(training_data, batch_size=batch_size, shuffle=True
 # 1. Set the domain ranges
 x_min, x_max = 0, Window_size/fs
 y_min, y_max = 0,in_channels
-fmin = 1000
-fmax = 4000
-N_min = int(fmin/(1/frame_length))
-N_max = int(fmax/(1/frame_length))
 incrementor={lab:0 for lab in labels}
 for train_features, train_labels in train_dataloader:
-    train_features = train_features[:,:,N_min:N_max]
-    print(train_features.shape)
     torch.transpose(train_features, 1, 2)
     ## 2. Plot Z as colors on a 2D plane
     plt.figure(figsize=(6, 5))

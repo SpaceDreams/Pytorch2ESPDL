@@ -28,7 +28,5 @@ Homepage = "https://spacedreams.github.io/Pytorch2ESPDL/"
 Issues = "https://github.com/SpaceDreams/Pytorch2ESPDL/"
 
 [tool.setuptools.packages.find]
-# Every package under SLiCAP/ with an __init__.py. An explicit list was
-# REPLACED on 2026-11-16: a package listed here but absent from a checkout
-# breaks the install, and discovery needs no edit when a subpackage is added.
+# Every package under pytorch2ESPDL/ with an __init__.py. 
 include = ["pytorch2ESPDL*"]
